@@ -1,3 +1,6 @@
+## Unreleased
+- Fix `--exclude` not working. (#2990)
+
 ## 4.4.0
 
 - Fix iOS Simulator test crash on Xcode 26.4+ caused by missing platform frameworks path in xctestrun.
