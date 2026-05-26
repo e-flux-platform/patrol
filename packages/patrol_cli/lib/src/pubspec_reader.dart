@@ -129,11 +129,12 @@ class PubspecReader {
         // Git dependency (e.g., patrol: {git: {url: ..., ref: ...}})
         if (patrol['version'] != null) {
           return patrol['version'].toString().replaceAll(RegExp(r'[\^~]'), '');
-        } else if (patrol['git'] != null && patrol['git'] is Map) {
-          final git = patrol['git'] as Map;
-          if (git['ref'] != null) {
-            return git['ref'].toString();
-          }
+        } else if (patrol['git'] != null) {
+          // Git deps don't carry a semver-parseable version. Returning the
+          // ref (e.g. a SHA) crashes Version.parse downstream in
+          // PatrolCommandRunner._checkForUpdates. Return null to skip the
+          // compatibility check entirely.
+          return null;
         }
       }
 

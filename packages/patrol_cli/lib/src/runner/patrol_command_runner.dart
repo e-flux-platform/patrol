@@ -483,8 +483,10 @@ To install a specific version of Patrol CLI, run:
 
       final buffer = StringBuffer();
 
-      // Only show compatibility messages if we found a patrol version
-      if (patrolVersion != null) {
+      // Only show compatibility messages if we found a patrol version.
+      // Guard against empty string as a defence-in-depth measure;
+      // PubspecReader.getPatrolVersion() already returns null for git deps.
+      if (patrolVersion != null && patrolVersion.isNotEmpty) {
         final patrolVer = Version.parse(patrolVersion);
         final maxCliVersion = getMaxCompatibleCliVersion(patrolVer);
 
