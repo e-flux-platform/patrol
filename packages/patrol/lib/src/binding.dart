@@ -98,9 +98,16 @@ class PatrolBinding extends LiveTestWidgetsFlutterBinding {
           'finished test $_currentDartTest. Will report its status back to the native side',
         );
 
-        final passed = global_state.isCurrentTestPassing;
+        // PATCH (e-flux fork): trust _testResults as the source of truth for
+        // pass/fail. global_state.isCurrentTestPassing reads
+        // Invoker.current.liveTest.state.result.isPassing, which on iOS isn't
+        // always reflected by the time this tearDown runs. We also catch
+        // async exceptions explicitly in _wrapTestBodyWithExceptionGatherer
+        // (below) so PatrolActionException from native2 calls is recorded.
+        final hasRecordedFailure = _testResults[_currentDartTest!] is Failure;
+        final passed = !hasRecordedFailure && global_state.isCurrentTestPassing;
         logger(
-          'tearDown(): test "$testName" in group "$_currentDartTest", passed: $passed',
+          'tearDown(): test "$testName" in group "$_currentDartTest", passed: $passed (hasRecordedFailure: $hasRecordedFailure)',
         );
 
         await patrolAppService.markDartTestAsCompleted(
@@ -247,9 +254,32 @@ class PatrolBinding extends LiveTestWidgetsFlutterBinding {
       }
     };
 
-    await testBody();
-
-    FlutterError.onError = previousOnError;
+    // PATCH (e-flux fork): explicitly catch async exceptions from the test
+    // body so PatrolActionException etc. is recorded in _testResults even
+    // when it doesn't reach FlutterError.onError. Without this the tearDown
+    // sees `_testResults[testName] is Failure == false` even though the test
+    // threw — the failure goes unreported. Rethrow so the test framework
+    // still observes the original failure.
+    try {
+      await testBody();
+    } catch (error, stackTrace) {
+      if (_currentDartTest case final testName?) {
+        final previousDetails = switch (_testResults[testName]) {
+          Failure(:final details?) => details,
+          _ => null,
+        };
+        final detailsAsString = '$error\n$stackTrace';
+        _testResults[testName] = Failure(
+          testName,
+          previousDetails != null
+              ? '$detailsAsString\n$previousDetails'
+              : detailsAsString,
+        );
+      }
+      rethrow;
+    } finally {
+      FlutterError.onError = previousOnError;
+    }
   }
 
   @override
